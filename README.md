@@ -12,12 +12,14 @@ footprint in your accounts.
 | [`templates/install.yaml`](templates/install.yaml) | the tools account (from AWS Marketplace) | The VM (no inbound ports, no SSH key, IMDSv2 only) and its role `DebugLogManager-vm`; the audit bucket (Object Lock, Governance, 1 year); and the two StackSets below. The Update button updates this stack as the VM role, which can only replace its own VM. Generated from `templates/src/install.src.yaml` by `tools/build_install.py`. |
 | [`templates/reader.yaml`](templates/reader.yaml) | every account in scope (StackSet) | `DebugLogManager-reader`: read-only. Lists resources and their current logging settings. |
 | [`templates/worker.yaml`](templates/worker.yaml) | every account in scope, one region (StackSet) | `DebugLogManager-worker`: turns logging on and off, only for the sources and regions you allow. Inert at install. |
-| [`templates/management.yaml`](templates/management.yaml) | the account running IAM Identity Center | `DebugLogManager-identity-reader`: five read actions, to list a user's account assignments at sign-in and show OU names. |
+| [`templates/management.yaml`](templates/management.yaml) | the account running IAM Identity Center | `DebugLogManager-identity-reader`: read only, to read who signed in, their groups and whether they still hold their permission set, to look up people and groups to share logs with, and OU names. Optionally the permission sets `DebugLogManager-User`, `-Operator` and `-OperatorElevated`, each with only the tunnel policy below. |
 
 Every role's permissions are also in [`policies/`](policies/) as plain JSON
 (generated from these templates by `tools/export_policies.py`), with the
 policy each person needs ([`policies/user-policy.json`](policies/user-policy.json):
-find the VM and open a port-forwarding tunnel to it, never a shell).
+find the VM and open a port-forwarding tunnel to it, never a shell). That is
+all three DebugLogManager permission sets carry; what someone may do inside
+DebugLogManager comes from which one they signed in with.
 
 ## Install
 
@@ -32,8 +34,16 @@ find the VM and open a port-forwarding tunnel to it, never a shell).
    debug in (or the root for the whole organization), accounts to leave out,
    the regions to offer and the Identity Center account and region.
 3. **Identity Center account:** launch `management.yaml` with the tools
-   account id and the install stack's `ExternalId` output.
-4. **Connect:** open the SSM tunnel to the VM (tag `Name=debuglogmanager`) and
+   account id, the install stack's `ExternalId` output and your Identity
+   Center instance ARN (to create the three permission sets; or
+   `CreatePermissionSets=false` and make them yourself with
+   `policies/user-policy.json`).
+4. **Identity Center, tools account only:** assign `DebugLogManager-User` to
+   a broad group (it only opens the tunnel; people read what operators share
+   with them), `DebugLogManager-Operator` to your operators, and
+   `DebugLogManager-OperatorElevated` to nobody: TEAM or your access tool
+   gives it for a few hours, for OUs where operators need elevation.
+5. **Connect:** open the SSM tunnel to the VM (tag `Name=debuglogmanager`) and
    sign in with `aws eks get-token --cluster-name debuglogmanager`.
 
 Uninstalling:

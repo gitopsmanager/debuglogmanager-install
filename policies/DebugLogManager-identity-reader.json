@@ -46,13 +46,18 @@
       "Version": "2012-10-17",
       "Statement": [
         {
-          "Sid": "AccountAssignments",
+          "Sid": "IdentityCenterRead",
           "Effect": "Allow",
           "Action": [
             "sso:ListInstances",
-            "sso:ListAccountAssignmentsForPrincipal",
+            "sso:ListPermissionSets",
+            "sso:DescribePermissionSet",
+            "sso:ListAccountAssignments",
             "identitystore:GetUserId",
-            "identitystore:ListGroupMembershipsForMember"
+            "identitystore:ListGroupMembershipsForMember",
+            "identitystore:ListGroups",
+            "identitystore:DescribeGroup",
+            "identitystore:DescribeUser"
           ],
           "Resource": "*"
         },
