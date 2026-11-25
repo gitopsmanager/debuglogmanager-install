@@ -188,8 +188,7 @@ def main():
     out_dir.mkdir(exist_ok=True)
     sources = [("install", root / "templates" / "src" / "install.src.yaml", "<tools-account-id>"),
                ("reader", root / "templates" / "reader.yaml", "<account-id>"),
-               ("worker", root / "templates" / "worker.yaml", "<account-id>"),
-               ("management", root / "templates" / "management.yaml", "<management-account-id>")]
+               ("worker", root / "templates" / "worker.yaml", "<account-id>")]
     for label, path, account in sources:
         t = load(path)
         for doc in roles(t, everything_allowed(t), account):

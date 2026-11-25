@@ -28,8 +28,7 @@
           ],
           "Resource": [
             "arn:aws:iam::*:role/DebugLogManager-reader",
-            "arn:aws:iam::*:role/DebugLogManager-worker",
-            "arn:aws:iam::<management-account-id>:role/DebugLogManager-identity-reader"
+            "arn:aws:iam::*:role/DebugLogManager-worker"
           ]
         },
         {
@@ -62,12 +61,6 @@
           "Sid": "WhoChangedWhatsAllowed",
           "Effect": "Allow",
           "Action": "cloudtrail:LookupEvents",
-          "Resource": "*"
-        },
-        {
-          "Sid": "SignInSessionCheck",
-          "Effect": "Allow",
-          "Action": "ssm:DescribeSessions",
           "Resource": "*"
         },
         {
@@ -122,6 +115,29 @@
           "Condition": {
             "StringEquals": {
               "iam:PassedToService": "ec2.amazonaws.com"
+            }
+          }
+        },
+        {
+          "Sid": "MoveTheWebInterface",
+          "Effect": "Allow",
+          "Action": [
+            "ec2:AttachNetworkInterface",
+            "ec2:DetachNetworkInterface"
+          ],
+          "Resource": "arn:aws:ec2:<region>:<tools-account-id>:network-interface/<WebInterface>"
+        },
+        {
+          "Sid": "OnlyToThisStacksVm",
+          "Effect": "Allow",
+          "Action": [
+            "ec2:AttachNetworkInterface",
+            "ec2:DetachNetworkInterface"
+          ],
+          "Resource": "arn:aws:ec2:<region>:<tools-account-id>:instance/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/aws:cloudformation:stack-id": "<this-stack-id>"
             }
           }
         },
