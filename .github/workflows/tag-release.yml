@@ -1,0 +1,61 @@
+# Tags a release by hand: give it a version (1.2.0) and it tags main v1.2.0
+# and starts the Release workflow on that tag, which publishes install.yaml
+# for the "Launch stack" button on debuglogmanager.com.
+#
+# Why it starts Release itself: a tag pushed by a workflow doesn't trigger
+# other workflows, so the push alone would publish nothing. (A tag pushed from
+# a laptop still triggers Release as before.)
+name: Tag release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, without the v: 1.2.0"
+        required: true
+
+permissions:
+  contents: write   # the tag
+  actions: write    # start Release
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$VERSION' isn't a version: use three numbers, like 1.2.0."; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run this from main: a release is a commit on main."; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      - name: The version isn't used already
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+            echo "::error::v$VERSION already exists. A release is never moved: use the next number."; exit 1
+          fi
+
+      - name: The committed install.yaml is the built one
+        run: |
+          python tools/build_install.py
+          git diff --exit-code templates/install.yaml \
+            || { echo "::error::templates/install.yaml is out of date: run python tools/build_install.py and commit it."; exit 1; }
+
+      - name: Tag main and start Release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "refs/tags/v$VERSION"
+          gh workflow run release.yml --ref "v$VERSION"
+          {
+            echo "### v$VERSION tagged"
+            echo "The **Release** workflow is now publishing it: check its run under Actions."
+            echo
+            echo "Then, on the website: set \`RELEASE\` in \`aws.html\` to \`v$VERSION\` and refresh the embedded Entra script."
+          } >> "$GITHUB_STEP_SUMMARY"

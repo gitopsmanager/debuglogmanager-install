@@ -16,6 +16,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Started by the "Tag release" workflow, on the tag it just made.
+  workflow_dispatch:
 
 permissions:
   id-token: write
@@ -25,6 +27,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - name: This run is on a release tag
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || { echo "::error::Release runs on a v* tag. Use the 'Tag release' workflow to make one."; exit 1; }
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
