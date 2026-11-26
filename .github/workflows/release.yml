@@ -1,0 +1,55 @@
+# A release: a v* tag on main (for example v1.0.1) publishes this version's
+# install.yaml for the "Launch stack" button on debuglogmanager.com.
+#
+# It goes to the website's private templates bucket, through a role that can
+# only put objects under releases/ and only from a v* tag of this repo:
+#   releases/install.yaml           what Launch stack opens (the newest release)
+#   releases/<tag>/install.yaml     every release, kept
+# The installer page's Entra step downloads entra/New-DlmEntraApp.ps1 from
+# GitHub at the same tag.
+#
+# Repository variables (Settings, Secrets and variables, Actions, Variables):
+#   DLM_PUBLISHER_ROLE_ARN   the website stack's DlmTemplatePublisherRoleArn output
+#   DLM_TEMPLATES_BUCKET     the website stack's DebugLogManager templates bucket
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag is on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME isn't on main. Tag a commit on main."; exit 1; }
+
+      - name: The committed install.yaml is the built one
+        run: |
+          python tools/build_install.py
+          git diff --exit-code templates/install.yaml \
+            || { echo "::error::templates/install.yaml is out of date: run python tools/build_install.py and commit it."; exit 1; }
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DLM_PUBLISHER_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Publish install.yaml
+        env:
+          BUCKET: ${{ vars.DLM_TEMPLATES_BUCKET }}
+        run: |
+          aws s3 cp templates/install.yaml "s3://$BUCKET/releases/$GITHUB_REF_NAME/install.yaml" --content-type text/yaml
+          aws s3 cp templates/install.yaml "s3://$BUCKET/releases/install.yaml" --content-type text/yaml
+          echo "Published $GITHUB_REF_NAME: Launch stack now opens this version."
