@@ -69,6 +69,8 @@ class Render:
         res = self.t.get("Resources", {}).get(name)
         if res and res["Type"] == "AWS::IAM::Role":
             return res["Properties"].get("RoleName", f"<{name}>")
+        if res and res["Type"] == "AWS::SecretsManager::Secret":
+            return f"arn:aws:secretsmanager:<region>:{self.pseudo['AWS::AccountId']}:secret:debuglogmanager/certificate-<install-id>"
         return f"<{name}>"
 
     def getatt(self, res, attr):
@@ -77,6 +79,8 @@ class Render:
             return f"arn:aws:iam::{self.pseudo['AWS::AccountId']}:role/{r['Properties'].get('RoleName', res)}"
         if r.get("Type") == "AWS::S3::Bucket" and attr == "Arn":
             return "arn:aws:s3:::<state-bucket>"
+        if r.get("Type") == "AWS::Logs::LogGroup" and attr == "Arn":
+            return f"arn:aws:logs:<region>:{self.pseudo['AWS::AccountId']}:log-group:/aws/lambda/DebugLogManager-check-<stack-name>:*"
         return f"<{res}.{attr}>"
 
     def cond(self, name):
@@ -158,6 +162,16 @@ def roles(template, params, account):
             key = target["Ref"] if isinstance(target, dict) else target
             if key in found:
                 found[key]["Policies"][p.get("ManagedPolicyName", name)] = r.ev(p["PolicyDocument"])
+    # Inline policies made as their own resource (so they can name a resource
+    # created after the role, such as the bucket or the secret).
+    for name, d in res.items():
+        if d["Type"] != "AWS::IAM::RolePolicy" or ("Condition" in d and not r.cond(d["Condition"])):
+            continue
+        p = d["Properties"]
+        target = p["RoleName"]
+        key = target["Ref"] if isinstance(target, dict) else target
+        if key in found:
+            found[key]["Policies"][p["PolicyName"]] = r.ev(p["PolicyDocument"])
     return list(found.values())
 
 

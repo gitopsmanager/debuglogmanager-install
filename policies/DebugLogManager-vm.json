@@ -32,19 +32,6 @@
           ]
         },
         {
-          "Sid": "StateAndAudit",
-          "Effect": "Allow",
-          "Action": [
-            "s3:GetObject",
-            "s3:PutObject",
-            "s3:ListBucket"
-          ],
-          "Resource": [
-            "arn:aws:s3:::<state-bucket>",
-            "arn:aws:s3:::<state-bucket>/*"
-          ]
-        },
-        {
           "Sid": "ReadStackSets",
           "Effect": "Allow",
           "Action": [
@@ -70,9 +57,12 @@
           "Resource": "*"
         },
         {
-          "Sid": "Metering",
+          "Sid": "Licence",
           "Effect": "Allow",
-          "Action": "aws-marketplace:MeterUsage",
+          "Action": [
+            "license-manager:ListReceivedLicenses",
+            "license-manager:CheckoutLicense"
+          ],
           "Resource": "*"
         },
         {
@@ -146,6 +136,37 @@
           "Effect": "Allow",
           "Action": "iam:GetRole",
           "Resource": "arn:aws:iam::<tools-account-id>:role/DebugLogManager-vm"
+        }
+      ]
+    },
+    "state-and-audit": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:ListBucket"
+          ],
+          "Resource": [
+            "arn:aws:s3:::<state-bucket>",
+            "arn:aws:s3:::<state-bucket>/*"
+          ]
+        }
+      ]
+    },
+    "certificate": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "secretsmanager:GetSecretValue",
+            "secretsmanager:PutSecretValue",
+            "secretsmanager:DescribeSecret"
+          ],
+          "Resource": "arn:aws:secretsmanager:<region>:<tools-account-id>:secret:debuglogmanager/certificate-<install-id>"
         }
       ]
     }

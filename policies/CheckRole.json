@@ -1,0 +1,43 @@
+{
+  "Role": "CheckRole",
+  "TrustPolicy": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "lambda.amazonaws.com"
+        },
+        "Action": "sts:AssumeRole"
+      }
+    ]
+  },
+  "AwsManagedPolicies": [],
+  "Policies": {
+    "check": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "Read",
+          "Effect": "Allow",
+          "Action": [
+            "ec2:DescribeSubnets",
+            "ec2:DescribeNetworkInterfaces",
+            "cloudformation:ListStackSets",
+            "organizations:ListDelegatedAdministrators"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "OwnLogs",
+          "Effect": "Allow",
+          "Action": [
+            "logs:CreateLogStream",
+            "logs:PutLogEvents"
+          ],
+          "Resource": "arn:aws:logs:<region>:<tools-account-id>:log-group:/aws/lambda/DebugLogManager-check-<stack-name>:*"
+        }
+      ]
+    }
+  }
+}

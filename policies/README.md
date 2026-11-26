@@ -6,7 +6,8 @@ Values in angle brackets differ per install (`<tools-account-id>`,
 
 | File | What it is |
 |---|---|
-| `DebugLogManager-vm.json` | The VM's role, in the tools account. Besides assuming the two roles below, it can replace only its own VM (the Update button) and move only its own web interface to the new VM. |
+| `DebugLogManager-vm.json` | The VM's role, in the tools account. Besides assuming the two roles below, it reads and writes only its own state bucket and certificate secret, checks the AWS Marketplace licence, can replace only its own VM (the Update button) and move only its own web interface to the new VM. |
+| `CheckRole.json` | The install check's role (a Lambda function in the install stack, run only by CloudFormation): reads the subnet, the web interface and whether the tools account is a StackSets delegated administrator, and writes its own logs. |
 | `DebugLogManager-reader.json` | The read-only role in every account in scope. |
 | `DebugLogManager-worker.json` | The role that turns logging on and off in every account in scope, shown with **every source allowed**: the most it can ever do. At install nothing is allowed and its trust is closed. |
 | `DebugLogManager-flowlogs-delivery.json`, `DebugLogManager-apigateway-cloudwatch.json` | Service roles the worker hands to VPC/Transit Gateway flow logs and API Gateway. |

@@ -698,6 +698,32 @@
           "Resource": "*"
         }
       ]
+    },
+    "log-group-changes": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "Retention",
+          "Effect": "Allow",
+          "Action": [
+            "logs:PutRetentionPolicy",
+            "logs:DeleteRetentionPolicy"
+          ],
+          "Resource": "arn:aws:logs:*:<account-id>:log-group:*"
+        },
+        {
+          "Sid": "DeleteServiceLogGroups",
+          "Effect": "Allow",
+          "Action": "logs:DeleteLogGroup",
+          "Resource": [
+            "arn:aws:logs:*:<account-id>:log-group:/aws/lambda/*",
+            "arn:aws:logs:*:<account-id>:log-group:/aws/codebuild/*",
+            "arn:aws:logs:*:<account-id>:log-group:/aws/rds/*",
+            "arn:aws:logs:*:<account-id>:log-group:/aws/eks/*",
+            "arn:aws:logs:*:<account-id>:log-group:API-Gateway-Execution-Logs_*"
+          ]
+        }
+      ]
     }
   }
 }
