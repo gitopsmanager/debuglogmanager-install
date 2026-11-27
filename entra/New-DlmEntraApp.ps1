@@ -56,6 +56,46 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Before anything else: this needs PowerShell 7 and the Azure CLI. If either is
+# missing, say how to install it on this system and stop; nothing is installed
+# for you. Written so that Windows PowerShell 5 can run this part.
+$system = if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) { "Windows" } elseif ($IsMacOS) { "macOS" } else { "Linux" }
+$install = @{
+    Windows = @{
+        PowerShell = "winget install --id Microsoft.PowerShell --source winget"
+        AzureCli   = "winget install --exact --id Microsoft.AzureCLI"
+    }
+    macOS = @{
+        PowerShell = "brew install powershell"
+        AzureCli   = "brew update && brew install azure-cli"
+    }
+    Linux = @{
+        PowerShell = "sudo snap install powershell --classic     (Ubuntu; other systems: https://aka.ms/install-powershell)"
+        AzureCli   = "curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash     (Ubuntu and Debian; other systems: https://aka.ms/installazurecli)"
+    }
+}[$system]
+$missing = @()
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    $missing += "PowerShell 7 (this is PowerShell $($PSVersionTable.PSVersion)):"
+    $missing += "    $($install.PowerShell)"
+}
+if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+    $missing += "The Azure CLI (az):"
+    $missing += "    $($install.AzureCli)"
+}
+if ($missing.Count -gt 0) {
+    Write-Host "This script needs something that isn't here. On ${system}, install:"
+    Write-Host ""
+    $missing | ForEach-Object { Write-Host "  $_" }
+    Write-Host ""
+    Write-Host "Then open a new terminal, sign in with 'az login', and run this again with PowerShell 7:"
+    Write-Host "  pwsh -File $($MyInvocation.MyCommand.Path) ...the same options"
+    Write-Host ""
+    Write-Host "Or run it in Azure Cloud Shell (PowerShell), which has both. Nothing has been changed."
+    exit 1
+}
+
 $graph = "https://graph.microsoft.com/v1.0"
 # Entra's "non-gallery application" template: what the portal uses for "Create
 # your own application"
