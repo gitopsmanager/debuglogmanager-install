@@ -140,7 +140,8 @@ Resources:
       Code:
         ZipFile: |
           import ipaddress
-          import boto3, cfnresponse
+          import boto3
+          import cfnresponse
           SP = "member.org.stacksets.cloudformation.amazonaws.com"
 
           def handler(event, context):
