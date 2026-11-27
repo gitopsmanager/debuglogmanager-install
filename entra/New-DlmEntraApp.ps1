@@ -62,7 +62,11 @@ $graph = "https://graph.microsoft.com/v1.0"
 $nonGalleryTemplate = "8adf8e6e-67b2-4cf2-a259-e3dc5476c621"
 
 function Invoke-Graph([string] $Method, [string] $Path, $Body = $null) {
-    $azArgs = @("rest", "--method", $Method, "--url", "$graph$Path", "--headers", "Content-Type=application/json", "--output", "json")
+    $url = "$graph$Path"
+    # On Windows az is a .cmd file, and cmd.exe cuts the address at "&" unless
+    # it's inside quotes. Elsewhere the quotes would become part of the address.
+    if ($IsWindows) { $url = "`"$url`"" }
+    $azArgs = @("rest", "--method", $Method, "--url", $url, "--headers", "Content-Type=application/json", "--output", "json")
     $file = $null
     if ($null -ne $Body) {
         # through a file: no quoting problems in any shell
