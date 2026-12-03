@@ -28,8 +28,9 @@ Groups are given the role directly: members of groups nested inside them
 don't get in (Entra doesn't pass app access through nesting). Everything is
 checked before anything is changed.
 
-The user's UPN is sent as the NameID (Entra's default); DebugLogManager
-records it in its audit.
+The user's UPN is sent in the name claim (Entra's default); DebugLogManager
+records it in its audit. The NameID of an app made this way is an opaque
+per-app ID, which DebugLogManager doesn't use.
 
 Running it again updates the same app: it adds what is missing and changes
 nothing else.

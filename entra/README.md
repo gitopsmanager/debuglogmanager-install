@@ -49,8 +49,9 @@ other application you don't find in the gallery (Non-gallery)".
 1. **Single sign-on** → **SAML** → Basic SAML Configuration:
    - Identifier (Entity ID): `https://dlm.example.com/saml`
    - Reply URL (Assertion Consumer Service URL): `https://dlm.example.com/saml/acs`
-2. **Attributes & Claims**: leave the Unique User Identifier as
-   `user.userprincipalname`. **Add a group claim**: "Groups assigned to the
+2. **Attributes & Claims**: leave the `name` claim
+   (`…/identity/claims/name`) as `user.userprincipalname`: DebugLogManager
+   reads who signed in from it. **Add a group claim**: "Groups assigned to the
    application", and for cloud-only groups tick "Emit group name for cloud-only
    groups".
 3. **SAML Certificates**: set the **notification email** to a team mailbox
