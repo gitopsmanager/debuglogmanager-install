@@ -243,8 +243,10 @@ foreach ($role in $want.Keys) { $roleGroups[$role] = @($plan | Where-Object { $_
 # ── 1. The app and its service principal ─────────────────────────────────────
 $filter = [uri]::EscapeDataString("displayName eq '$DisplayName'")
 $app = (Invoke-Graph GET "/applications?`$filter=$filter").value | Select-Object -First 1
+$created = $false
 if (-not $app) {
     Write-Host "Creating enterprise app '$DisplayName'"
+    $created = $true
     Invoke-Graph POST "/applicationTemplates/$nonGalleryTemplate/instantiate" @{ displayName = $DisplayName } | Out-Null
     for ($i = 0; $i -lt 24 -and -not $app; $i++) {
         Start-Sleep -Seconds 5
@@ -263,6 +265,24 @@ for ($i = 0; $i -lt 24 -and -not $sp; $i++) {
 if (-not $sp) { throw "The app's service principal didn't appear; run the script again in a minute" }
 
 # ── 2. SAML URLs, app roles, groups in the assertion ─────────────────────────
+# Read the app again by its id: the search above can return a new app before
+# Entra has finished it, without the two roles every app from the template
+# gets. Sending the role list without them reads as deleting them, and Entra
+# refuses ("cannot be deleted or updated unless disabled first"). Found 7 Dec 2026.
+# So for a new app: wait until its roles are there and two readings five
+# seconds apart agree, and stop with what to do if that never happens.
+$app = Invoke-Graph GET "/applications/$($app.id)"
+if ($created) {
+    Write-Host "Waiting for Entra to finish the new app..."
+    $ready = $false
+    for ($i = 0; $i -lt 24 -and -not $ready; $i++) {
+        $before = @($app.appRoles).Count
+        Start-Sleep -Seconds 5
+        $app = Invoke-Graph GET "/applications/$($app.id)"
+        $ready = $before -gt 0 -and @($app.appRoles).Count -eq $before
+    }
+    if (-not $ready) { throw "Entra hasn't finished the new app yet. Nothing is wrong: run the script again in a minute and it carries on." }
+}
 $roles = @($app.appRoles)
 $descriptions = @{
     Admin            = "Everything: allowed sources, OU settings, turn on and off, share, delete logs early."
