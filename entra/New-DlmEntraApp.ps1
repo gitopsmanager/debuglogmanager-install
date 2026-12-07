@@ -77,7 +77,12 @@ $install = @{
     }
 }[$system]
 $missing = @()
-if ($PSVersionTable.PSVersion.Major -lt 7) {
+# PowerShell 7 can be installed and this still be the old window: on Windows
+# "PowerShell" in the Start menu is 5.1, and 7 is the separate command pwsh.
+# Then nothing needs installing: the script carries on in pwsh by itself.
+$oldShell = $PSVersionTable.PSVersion.Major -lt 7
+$havePwsh = [bool](Get-Command pwsh -ErrorAction SilentlyContinue)
+if ($oldShell -and -not $havePwsh) {
     $missing += "PowerShell 7 (this is PowerShell $($PSVersionTable.PSVersion)):"
     $missing += "    $($install.PowerShell)"
 }
@@ -85,13 +90,28 @@ if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     $missing += "The Azure CLI (az):"
     $missing += "    $($install.AzureCli)"
 }
+if ($oldShell -and $havePwsh -and $missing.Count -eq 0) {
+    # Run this same file again in PowerShell 7, in this window, with the
+    # options it was given. They go as one encoded command: a list of groups,
+    # or a name with a space or a quote in it, arrives exactly as typed.
+    Write-Host "This window is PowerShell $($PSVersionTable.PSVersion); carrying on in PowerShell 7 (pwsh)."
+    Write-Host ""
+    $quote = { param($value) "'" + ([string] $value).Replace("'", "''") + "'" }
+    $options = foreach ($given in $PSBoundParameters.GetEnumerator()) {
+        if ($given.Value -is [switch]) { if ($given.Value) { "-$($given.Key)" } }
+        else { "-$($given.Key) " + ((@($given.Value) | ForEach-Object { & $quote $_ }) -join ",") }
+    }
+    $again = "& " + (& $quote $PSCommandPath) + " " + ($options -join " ") + "; if (`$?) { exit 0 } else { exit 1 }"
+    & pwsh -NoProfile -OutputFormat Text -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($again)))
+    exit $LASTEXITCODE
+}
 if ($missing.Count -gt 0) {
     Write-Host "This script needs something that isn't here. On ${system}, install:"
     Write-Host ""
     $missing | ForEach-Object { Write-Host "  $_" }
     Write-Host ""
-    Write-Host "Then open a new terminal, sign in with 'az login', and run this again with PowerShell 7:"
-    Write-Host "  pwsh -File $($MyInvocation.MyCommand.Path) ...the same options"
+    Write-Host "Then open a new terminal, type  pwsh  and press Enter (PowerShell 7), sign in with 'az login',"
+    Write-Host "and run the same command again."
     Write-Host ""
     Write-Host "Or run it in Azure Cloud Shell (PowerShell), which has both. Nothing has been changed."
     exit 1
