@@ -64,10 +64,7 @@
         {
           "Sid": "Licence",
           "Effect": "Allow",
-          "Action": [
-            "license-manager:ListReceivedLicenses",
-            "license-manager:CheckoutLicense"
-          ],
+          "Action": "license-manager:ListReceivedLicenses",
           "Resource": "*"
         },
         {

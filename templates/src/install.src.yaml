@@ -274,9 +274,10 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/aws/service/marketplace/prod-ziq7qsqxesi46"
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/aws/service/marketplace/prod-ziq7qsqxesi46/*"
               # The AWS Marketplace contract: the band bought and its end date.
+              # Read only: nothing is checked out of the licence.
               - Sid: Licence
                 Effect: Allow
-                Action: ["license-manager:ListReceivedLicenses", "license-manager:CheckoutLicense"]
+                Action: license-manager:ListReceivedLicenses
                 Resource: "*"
               # Its own stack's state, for the Install page: an update
               # running, or why the last one failed. It can't update the
