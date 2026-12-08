@@ -51,10 +51,15 @@
           "Resource": "*"
         },
         {
-          "Sid": "NewestImage",
+          "Sid": "NewestVersion",
           "Effect": "Allow",
-          "Action": "ssm:GetParameter",
-          "Resource": "*"
+          "Action": "ssm:GetParametersByPath",
+          "Resource": [
+            "arn:aws:ssm:<region>::parameter/aws/service/marketplace/prod-ziq7qsqxesi46",
+            "arn:aws:ssm:<region>::parameter/aws/service/marketplace/prod-ziq7qsqxesi46/*",
+            "arn:aws:ssm:<region>:<tools-account-id>:parameter/aws/service/marketplace/prod-ziq7qsqxesi46",
+            "arn:aws:ssm:<region>:<tools-account-id>:parameter/aws/service/marketplace/prod-ziq7qsqxesi46/*"
+          ]
         },
         {
           "Sid": "Licence",
@@ -66,12 +71,11 @@
           "Resource": "*"
         },
         {
-          "Sid": "UpdateOwnStack",
+          "Sid": "ReadOwnStack",
           "Effect": "Allow",
           "Action": [
             "cloudformation:DescribeStacks",
-            "cloudformation:DescribeStackEvents",
-            "cloudformation:UpdateStack"
+            "cloudformation:DescribeStackEvents"
           ],
           "Resource": "<this-stack-id>"
         },

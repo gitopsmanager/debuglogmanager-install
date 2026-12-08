@@ -22,7 +22,7 @@ Metadata:
       - Label: { default: Debugging }
         Parameters: [OfferedRegions]
       - Label: { default: VM }
-        Parameters: [ImageId, InstanceType, AmiParameter]
+        Parameters: [ImageId, InstanceType]
 
 Parameters:
   Hostname:
@@ -66,10 +66,6 @@ Parameters:
     Type: String
     Default: t4g.small
     AllowedValues: [t4g.small, t4g.medium, t4g.large]
-  AmiParameter:
-    Type: String
-    Default: /aws/service/marketplace/prod-ziq7qsqxesi46/latest
-    Description: SSM parameter naming the newest DebugLogManager image, for the Update button (supplied by AWS Marketplace).
 
 Conditions:
   HasExcluded: !Not [!Equals [!Join ["", !Ref ExcludedAccountIds], ""]]
@@ -266,24 +262,33 @@ Resources:
                 Effect: Allow
                 Action: cloudtrail:LookupEvents
                 Resource: "*"
-              - Sid: NewestImage
+              # Which versions AWS Marketplace lists for the product: one
+              # public image pointer per version, so the Install page can say
+              # a newer one exists. Both ARN forms, since a public parameter
+              # has no account in its ARN.
+              - Sid: NewestVersion
                 Effect: Allow
-                Action: ssm:GetParameter
-                Resource: "*"
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::parameter/aws/service/marketplace/prod-ziq7qsqxesi46"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::parameter/aws/service/marketplace/prod-ziq7qsqxesi46/*"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/aws/service/marketplace/prod-ziq7qsqxesi46"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/aws/service/marketplace/prod-ziq7qsqxesi46/*"
               # The AWS Marketplace contract: the band bought and its end date.
               - Sid: Licence
                 Effect: Allow
                 Action: ["license-manager:ListReceivedLicenses", "license-manager:CheckoutLicense"]
                 Resource: "*"
-              # The Update button: UpdateStack on this stack with the previous
-              # template and only ImageId changed. No service role is passed
-              # (CloudFormation would keep it on the stack and run every later
-              # upgrade with it), so CloudFormation acts with this role, and
-              # what follows is all it can do: replace this stack's VM. It
-              # has no IAM write, so no update can change its own permissions.
-              - Sid: UpdateOwnStack
+              # Its own stack's state, for the Install page: an update
+              # running, or why the last one failed. It can't update the
+              # stack (until 1.0.2 it could, for an Update button that
+              # CloudFormation refuses on AWS Marketplace's template): an
+              # admin updates it, to the new version's template. The three
+              # statements after this one are left from that button and are
+              # to be removed in a later version.
+              - Sid: ReadOwnStack
                 Effect: Allow
-                Action: ["cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:UpdateStack"]
+                Action: ["cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents"]
                 Resource: !Ref AWS::StackId
               - Sid: ReplaceTheVm
                 Effect: Allow
@@ -399,7 +404,7 @@ Resources:
 
   # ── The web interface: a fixed private IP that outlives the VM ─────────────
   # People's browsers reach DebugLogManager here on 443, only from
-  # WebSourceCidrs. It's a second interface so the Update button can replace
+  # WebSourceCidrs. It's a second interface so an update can replace
   # the VM: the new VM takes it over at first boot.
   WebSecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -487,7 +492,7 @@ Resources:
 
   # The VM reports its self-signed certificate's fingerprint here at first
   # boot (the FirstVisitFingerprint output), so the stack finishes once the
-  # app is up. Not run again when the Update button replaces the VM.
+  # app is up. Not run again when an update replaces the VM.
   StartedHandle:
     Type: AWS::CloudFormation::WaitConditionHandle
 
@@ -537,7 +542,6 @@ Resources:
             DLM_CERTIFICATE_SECRET=${SecretName}
             DLM_TRUSTED_PROXY_CIDRS=${Proxies}
             DLM_STACK_NAME=${AWS::StackName}
-            DLM_AMI_PARAMETER=${AmiParameter}
             DLM_WEB_INTERFACE=${WebInterface}
             DLM_DATA_DIR=/var/lib/debuglogmanager
             ENV
@@ -548,7 +552,7 @@ Resources:
             # the VM this one replaces if need be), starts the app, and tells
             # the stack it is up, with its self-signed certificate's
             # fingerprint. Only the first VM's signal counts; one made later
-            # by the Update button is ignored.
+            # by an update is ignored.
             /usr/local/sbin/dlm-first-boot '${StartedHandle}'
           - ExternalId: !Select [2, !Split ["/", !Ref AWS::StackId]]
             Regions: !Join [",", !Ref OfferedRegions]

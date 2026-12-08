@@ -11,7 +11,7 @@ with your values (in your browser; nothing you type is sent anywhere).
 | File | Where it goes | What it creates |
 |---|---|---|
 | [`entra/New-DlmEntraApp.ps1`](entra/) | your Entra tenant (Azure Cloud Shell) | The SAML enterprise app people sign in with, its four app roles (Admin, Operator, OperatorElevated, User) given to your groups, and its signing certificate. Prints the metadata URL. Portal steps in [`entra/README.md`](entra/README.md). |
-| [`templates/install.yaml`](templates/install.yaml) | the tools account (from AWS Marketplace) | A **check** that runs first (below); the VM (no SSH key, IMDSv2 only) and its role `DebugLogManager-vm`; a **web interface with a fixed private IP** that takes HTTPS on 443 only from the networks you choose and outlives the VM; the secret for your company's certificate; the audit bucket (Object Lock, Governance, 1 year); and the two StackSets below. The Update button updates this stack as the VM role, which can only replace its own VM. Generated from `templates/src/install.src.yaml` by `tools/build_install.py`. |
+| [`templates/install.yaml`](templates/install.yaml) | the tools account (from AWS Marketplace) | A **check** that runs first (below); the VM (no SSH key, IMDSv2 only) and its role `DebugLogManager-vm`; a **web interface with a fixed private IP** that takes HTTPS on 443 only from the networks you choose and outlives the VM; the secret for your company's certificate; the audit bucket (Object Lock, Governance, 1 year); and the two StackSets below. A new version is installed by updating this stack to that version's template (see Update, below); the VM can't update its own stack. Generated from `templates/src/install.src.yaml` by `tools/build_install.py`. |
 | [`templates/reader.yaml`](templates/reader.yaml) | every account in scope (StackSet) | `DebugLogManager-reader`: read-only. Lists resources and their current logging settings. |
 | [`templates/worker.yaml`](templates/worker.yaml) | every account in scope, one region (StackSet) | `DebugLogManager-worker`: turns logging on and off, only for the sources and regions you allow. Inert at install. |
 
@@ -93,7 +93,19 @@ An admin with access to the tools account can still open a shell on the VM
 from the console (Session Manager), for support. Nobody signs in to
 DebugLogManager that way.
 
-Uninstalling:
+## Update
+
+Each version on AWS Marketplace is an image and an install template together,
+so updating means updating the install stack to the new version's template.
+DebugLogManager's Install page says when a newer version exists and links to
+the **Update to a new version** section of the Set up on AWS page, which
+gives one command for the tools account. It keeps every setting, the IP, the
+certificate and the audit; DebugLogManager is away for about 5 minutes while
+its VM is replaced. Whoever installed it can run it: the update is done with
+that person's permissions, not the VM's.
+
+## Uninstall
+
 
 1. In DebugLogManager, **Install → Prepare to uninstall**. It turns off any
    logging still on and deletes its log buckets and log groups now (they are
