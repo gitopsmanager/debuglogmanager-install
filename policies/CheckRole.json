@@ -29,6 +29,17 @@
           "Resource": "*"
         },
         {
+          "Sid": "LicenceManagerRole",
+          "Effect": "Allow",
+          "Action": "iam:CreateServiceLinkedRole",
+          "Resource": "arn:aws:iam::<tools-account-id>:role/aws-service-role/license-manager.amazonaws.com/AWSServiceRoleForAWSLicenseManagerRole",
+          "Condition": {
+            "StringEquals": {
+              "iam:AWSServiceName": "license-manager.amazonaws.com"
+            }
+          }
+        },
+        {
           "Sid": "OwnLogs",
           "Effect": "Allow",
           "Action": [

@@ -21,13 +21,18 @@ generated from these templates by `tools/export_policies.py`.
 ### The check
 
 A small Lambda function in the install stack, its Python code inline in
-`install.yaml`, read-only (`policies/CheckRole.json`). CloudFormation calls it
-only when the stack is created, when `SubnetId`, `WebStaticIp`, `Hostname` or
-the CIDRs change, and when it's deleted, with it.
+`install.yaml` (`policies/CheckRole.json`). It reads, and may make one thing:
+AWS License Manager's own service-linked role. CloudFormation calls it only
+when the stack is created, when `SubnetId`, `WebStaticIp`, `Hostname` or the
+CIDRs change, and when it's deleted, with it.
 
 - **Create:** stops the install, before anything else is made, if the tools
   account isn't a StackSets delegated administrator, with the commands to fix
-  it.
+  it. Then, if the account has never used AWS License Manager, it makes that
+  service's role (`AWSServiceRoleForAWSLicenseManagerRole`), which the account
+  needs before DebugLogManager can read the licence AWS Marketplace issued.
+  That is its only write permission, limited to that one role; the role is
+  the account's and stays when DebugLogManager is uninstalled.
 - **Update:** stops an update that would change `SubnetId` or `WebStaticIp`,
   since either would move DebugLogManager's IP and break its DNS record.
 - **Both:** checks the CIDRs (1 to 6), finds the subnet's VPC, and splits the

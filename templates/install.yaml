@@ -87,9 +87,13 @@ Resources:
   # ── The check: runs before anything else is created ───────────────────────
   # A small function, its code below, that CloudFormation calls only when the
   # stack is created, when SubnetId, WebStaticIp, Hostname or the CIDRs
-  # change, and when it's deleted. It reads; it changes nothing.
+  # change, and when it's deleted. It reads, and makes one thing: AWS License
+  # Manager's own role, if this account doesn't have it yet.
   #   Create: this account must be a StackSets delegated administrator, else
   #     stop with the commands to fix it (before the StackSets fail halfway).
+  #     Then License Manager's service-linked role is made if it's missing
+  #     (an account that never used License Manager can't read its AWS
+  #     Marketplace licence without it). Never deleted: it's the account's.
   #   Update: stop if SubnetId or WebStaticIp changed, which would move the
   #     IP and break the DNS record. It compares with the values the install
   #     was made with (kept in its ID), so a rollback always passes.
@@ -99,7 +103,7 @@ Resources:
   CheckRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: The DebugLogManager install check. Read-only.
+      Description: The DebugLogManager install check. Read-only, but for making AWS License Manager's service-linked role.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -116,6 +120,14 @@ Resources:
                 Action: ["ec2:DescribeSubnets", "ec2:DescribeNetworkInterfaces", "cloudformation:ListStackSets",
                          "organizations:ListDelegatedAdministrators"]
                 Resource: "*"
+              # Its one write: AWS License Manager's own service-linked role,
+              # which an account needs before it can read the licence AWS
+              # Marketplace issues it. Only that role, only for that service.
+              - Sid: LicenceManagerRole
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/license-manager.amazonaws.com/AWSServiceRoleForAWSLicenseManagerRole"
+                Condition: { StringEquals: { "iam:AWSServiceName": license-manager.amazonaws.com } }
               - Sid: OwnLogs
                 Effect: Allow
                 Action: ["logs:CreateLogStream", "logs:PutLogEvents"]
@@ -177,6 +189,10 @@ Resources:
                           f"In the management account run: aws organizations enable-aws-service-access --service-principal {SP} ; "
                           f"aws organizations register-delegated-administrator --service-principal {SP} --account-id {account} . "
                           f"Then delete this stack and launch it again. (AWS said: {e})")
+                  try:
+                      boto3.client("iam").create_service_linked_role(AWSServiceName="license-manager.amazonaws.com")
+                  except Exception as e:  # it exists already ("has been taken"), or the app will say what's missing
+                      print(f"License Manager role: {e}")
                   rid = f"dlm-check|{subnet}|{ip}"
               else:
                   _, was_subnet, was_ip = rid.split("|")
