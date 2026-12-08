@@ -344,7 +344,8 @@ Resources:
             Resource: [!GetAtt StateBucket.Arn, !Sub "${StateBucket.Arn}/*"]
 
   # ── Your company's certificate ────────────────────────────────────────────
-  # "{}" until an admin loads it (Install → Certificate, or put-secret-value
+  # Created with no value (AWS Marketplace allows no literal one in a
+  # template); an admin loads it (Install → Certificate, or put-secret-value
   # from CloudShell). The name is unique per install: a deleted secret's name
   # stays reserved for up to 30 days, which would fail a reinstall. Deleted
   # with the stack, so a reinstall means loading the certificate again.
@@ -356,7 +357,6 @@ Resources:
         - "debuglogmanager/certificate-${Short}"
         - Short: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
       Description: The certificate DebugLogManager serves (your company's), as {"pfx","password"} or {"certificate","privateKey","chain"}.
-      SecretString: "{}"
       Tags: [{ Key: dlm:managed, Value: "true" }]
 
   VmCertificateAccess:
@@ -497,8 +497,10 @@ Resources:
         - DeviceName: /dev/xvda
           Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
       Tags: [{ Key: Name, Value: debuglogmanager }]
-      # The app's settings and the web interface: done at the first boot of
-      # each new VM, never baked into the image.
+      # The app's settings: written at the first boot of each new VM, never
+      # baked into the image. The scripts they feed are in the image
+      # (deploy/ami/provision.sh in the app's repo), so this one runs nothing
+      # but local commands.
       UserData:
         Fn::Base64: !Sub
           - |
@@ -520,70 +522,18 @@ Resources:
             DLM_TRUSTED_PROXY_CIDRS=${Proxies}
             DLM_STACK_NAME=${AWS::StackName}
             DLM_AMI_PARAMETER=${AmiParameter}
+            DLM_WEB_INTERFACE=${WebInterface}
             DLM_DATA_DIR=/var/lib/debuglogmanager
             ENV
             chmod 0640 /etc/debuglogmanager/env
             chown root:debuglogmanager /etc/debuglogmanager/env
 
-            # The web interface. First boot: take it, from the VM this one
-            # replaces if need be. Afterwards a timer only re-attaches it when
-            # it's free (e.g. after a failed update rolled back), so an old VM
-            # never takes it back from a new one.
-            cat > /usr/local/sbin/dlm-web-interface <<'SH'
-            #!/bin/bash
-            # dlm-web-interface take|keep
-            export AWS_DEFAULT_REGION=${AWS::Region}
-            ENI=${WebInterface}
-            TOKEN=$(curl -sf -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
-            ME=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
-            for i in $(seq 1 30); do
-              read -r OWNER ATTACHMENT STATUS <<<"$(aws ec2 describe-network-interfaces --network-interface-ids "$ENI" --query 'NetworkInterfaces[0].[Attachment.InstanceId,Attachment.AttachmentId,Status]' --output text)"
-              if [ "$OWNER" = "$ME" ]; then exit 0; fi
-              if [ "$STATUS" = "available" ]; then
-                aws ec2 attach-network-interface --network-interface-id "$ENI" --instance-id "$ME" --device-index 1 && exit 0
-              elif [ "$1" = "keep" ]; then
-                exit 0
-              elif [ "$OWNER" != "None" ]; then
-                aws ec2 detach-network-interface --attachment-id "$ATTACHMENT" --force || true
-              fi
-              sleep 5
-            done
-            echo "dlm-web-interface: could not attach $ENI" >&2
-            exit 1
-            SH
-            chmod 0755 /usr/local/sbin/dlm-web-interface
-            cat > /etc/systemd/system/dlm-web-interface.service <<'UNIT'
-            [Unit]
-            Description=DebugLogManager web interface (re-attach when free)
-            [Service]
-            Type=oneshot
-            ExecStart=/usr/local/sbin/dlm-web-interface keep
-            UNIT
-            cat > /etc/systemd/system/dlm-web-interface.timer <<'UNIT'
-            [Unit]
-            Description=DebugLogManager web interface check
-            [Timer]
-            OnBootSec=1min
-            OnUnitActiveSec=1min
-            [Install]
-            WantedBy=timers.target
-            UNIT
-            /usr/local/sbin/dlm-web-interface take || true
-            systemctl daemon-reload
-            systemctl enable --now dlm-web-interface.timer
-            systemctl restart debuglogmanager
-
-            # Tell the stack the app is up, with its self-signed certificate's
-            # fingerprint (the app writes it at start). Only the first VM's
-            # signal counts; one made later by the Update button is ignored.
-            FP_FILE=/var/lib/debuglogmanager/target-certificate.sha256
-            for i in $(seq 1 120); do [ -s "$FP_FILE" ] && break; sleep 5; done
-            FP=$(tr -d '\r\n' < "$FP_FILE" 2>/dev/null || true)
-            if [ -n "$FP" ]; then
-              curl -sf -X PUT -H 'Content-Type:' --data-binary \
-                "{\"Status\":\"SUCCESS\",\"Reason\":\"DebugLogManager started\",\"UniqueId\":\"fingerprint\",\"Data\":\"$FP\"}" \
-                '${StartedHandle}' || true
-            fi
+            # The image's own first-boot step: takes the web interface (from
+            # the VM this one replaces if need be), starts the app, and tells
+            # the stack it is up, with its self-signed certificate's
+            # fingerprint. Only the first VM's signal counts; one made later
+            # by the Update button is ignored.
+            /usr/local/sbin/dlm-first-boot '${StartedHandle}'
           - ExternalId: !Select [2, !Split ["/", !Ref AWS::StackId]]
             Regions: !Join [",", !Ref OfferedRegions]
             Proxies: !Join [",", !Ref TrustedProxyCidrs]
