@@ -1,0 +1,47 @@
+Copyright (c) 2026 GitOps Manager, S.L. All rights reserved.
+
+This repository is not open source.
+
+Why it is public
+----------------
+These files are what DebugLogManager installs in your AWS accounts and your
+Entra tenant. They are published so that customers and reviewers can see
+exactly what the install creates and which permissions it grants, before
+installing.
+
+What you may do
+---------------
+Anyone may read and review these files for that purpose.
+
+Using them (deploying the templates, running the scripts, applying the
+policies) is permitted only with a DebugLogManager subscription, under the
+contract you accepted for that subscription on AWS Marketplace.
+
+Changing them
+-------------
+A subscriber may also modify these files for use with their own
+DebugLogManager installation, in their own AWS accounts and Entra tenant: for
+example to add a permissions boundary, tags or naming rules, or to make a
+role's permissions narrower.
+
+If you do:
+
+- DebugLogManager is tested with the files as published. Narrowing or
+  removing a permission may stop a feature working.
+- Support may ask you to return to the published files before looking into a
+  problem.
+- An update applies the published templates again, so your changes have to be
+  made again afterwards.
+
+What you may not do
+-------------------
+You may not redistribute these files, modified or not, or use them or
+modified versions of them with any other product. No other rights are
+granted.
+
+Contributions
+-------------
+Issues are welcome: questions, problems, and anything about the permissions
+you think should be narrower.
+
+Pull requests are not accepted.

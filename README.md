@@ -191,3 +191,11 @@ account's admins can still install, update and uninstall.
 Tested: with it attached, an administrator's direct edits to the worker role
 and its policies are denied, and allowing a source through the worker
 StackSet still works.
+
+## Licence
+
+Copyright GitOps Manager, S.L. All rights reserved. This repository is public
+so you can read what DebugLogManager installs; it is not open source. Using
+these files needs a DebugLogManager subscription and is under its contract on
+AWS Marketplace. A subscriber may change them for their own installation.
+Issues are welcome; pull requests are not accepted. See [LICENSE](LICENSE).
